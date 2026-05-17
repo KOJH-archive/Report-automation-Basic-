@@ -1,84 +1,70 @@
-# 📋 반도체 및 채권금리 뉴스 요약 에이전트 AI 개발명세서 (Development Specification)
+# 📋 반도체 및 채권금리 뉴스 요약 에이전트 & 경제지표 자동 파서 개발명세서
 
-본 명세서는 실시간 금융 뉴스 데이터 수집 및 로컬 추론형 LLM(LM Studio)을 결합하여 고밀도 정량 분석 보고서를 자동 생성하는 **반도체 및 채권금리 뉴스 요약 에이전트 AI**의 설계 및 아키텍처 명세서입니다.
+본 명세서는 실시간 금융 뉴스 및 글로벌 경제지표 일정을 수집·분석하고 한국 시간(KST)으로 자동 전처리하여 리포트와 엑셀로 출력하는 **금융 자동화 솔루션**의 아키텍처 및 설계 명세서입니다.
 
 ---
 
 ## 1. 프로젝트 개요 (Overview)
-* **프로젝트명**: 반도체 및 채권금리 뉴스 요약 에이전트 AI (Semiconductor & Bond Yield Summary Agent AI)
-* **목적**: 지난 1주일간 발생한 반도체 산업 및 국채금리 거시경제의 핵심 정량 데이터(수치, 기업 동향)를 실시간 수집하고 로컬 LLM을 통해 정밀 요약 및 향후 의제/전망을 자동으로 파일화하여 기록.
-* **설계 철학**: 
-  - **의존성 제로 (Keep it Raw)**: 표준 라이브러리만을 활용하여 파이썬 환경이 있는 어떤 시스템이든 의존 라이브러리 설치 없이 즉시 실행 가능.
-  - **지능형 방어 설계 (Defensive Design)**: 로컬 인프라(서버 오프라인, 추론형 모델 토큰 고갈, 한글 인코딩 불일치)로 발생할 수 있는 잠재 오류를 원천 차단.
+* **프로젝트명**: 보고서 자동화 베이직 솔루션 (Report Automation Basic Solution)
+* **원격 저장소**: [Report-automation-Basic-](https://github.com/KOJH-archive/Report-automation-Basic-.git)
+* **설계 철학**:
+  - **무제한 기동성 (Zero Dependency)**: 표준 라이브러리 기반으로 외부 라이브러리 의존성 최소화.
+  - **지능형 성능 가속 (Local Caching)**: 불필요한 네트워크 호출을 차단하여 WAF(방화벽) 및 Rate Limit(429) 원천 우회.
+  - **무설치 환경 오케스트레이션**: `uv`를 적용하여 수동 라이브러리 설치 없이 실행 환경 자동 수동 배포.
 
 ---
 
-## 2. 시스템 아키텍처 및 데이터 흐름 (Architecture & Data Flow)
+## 2. 파일 구조 및 구성 (File Directory)
 
-### ■ 데이터 파이프라인 흐름도
-```mermaid
-graph TD
-    A[Google News RSS Feed] -->|실시간 XML 수집| B[Python Agent: fetch_google_news]
-    B -->|데이터 정제 & 제목 추출| C[Python Agent: Context Assembly]
-    D[LM Studio Local Server] -->|활성화 모델 자동 감지| E[Python Agent: get_lm_studio_model]
-    C & E -->|고밀도 정량 분석 프롬프트 결합| F[Python Agent: API Request POST]
-    F -->|max_tokens: 3000 & 추론 처리| G[LM Studio: google/gemma-4-e4b]
-    G -->|정밀 리포트 반환| H[Python Agent: Output Router]
-    H -->|표준 출력 UTF-8 강제| I[Windows CMD Console]
-    H -->|파일 로깅 UTF-8| J[news_summary_report.md]
+```
+report-forge 및 datasheet-generator/
+│
+├── .gitignore                   # 자동 생성되는 임시 캐시 및 산출물 파일 자동 제외
+│
+├── semiconductor_bond_agent.py  # 반도체 & 채권 실시간 뉴스 분석 에이전트 (로컬 LLM 연동)
+├── run_agent.bat                # 에이전트 실행 및 윈도우 UTF-8 스트림 고정 배치 파일
+│
+├── forex_factory_calendar.py    # 포렉스 팩토리 경제지표 파서 & KST 자동 변환 엔진
+└── run_forex_calendar.bat       # uv run을 적용한 캘린더 자동 수집 배치 파일 (무설치 엑셀 빌드)
 ```
 
 ---
 
-## 3. 파일 구조 및 구성 (File Structure)
+## 3. 세부 기능 및 아키텍처 (Detailed Architecture)
 
-### 1) [semiconductor_bond_agent.py](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/semiconductor_bond_agent.py) (핵심 로직 파일)
-* **역할**: 뉴스 수집, LLM 서버 통신, 마크다운 파일 자동 기록, 표준 출력 제어 및 예외 가이드 출력.
-* **구현 핵심 API**:
-  - `fetch_google_news(keyword, max_results)`: 구글 뉴스 검색 RSS API 호출 및 파싱.
-  - `check_lm_studio_server(base_url)`: 로컬 서버 구동 상태 점검.
-  - `get_lm_studio_model(base_url)`: 활성화된 LLM 모델 자동 탐색.
-  - `generate_summary(semi_news, bond_news, base_url)`: 고밀도 애널리스트 프롬프트 인젝션 및 POST 호출.
+### 📊 [Component 1] 반도체 & 채권 실시간 뉴스 요약 에이전트
+* **목적**: 지난 1주일간 발생한 반도체 산업 및 국채금리 거시경제의 핵심 뉴스 수집 및 정밀 금융 요약 생성.
+* **설계 특징**:
+  - **추론형 모델 방어**: `google/gemma-4-e4b`와 같은 로컬 추론형 모델의 대규모 백그라운드 추론 토큰 소진에 대비해 `max_tokens`를 **`3000`**으로 대폭 상향하여 잘림(Truncation) 현상 완벽 방어.
+  - **정량적 Fact 프롬프트**: 애널리스트 수준의 구체적 지표(%, bp, 달러) 및 거시 일정의 직접 인용을 강제하여 뻔하고 피상적인 내용 배제.
+  - **자동 로깅**: 분석이 완료되면 콘솔 출력과 동시에 [news_summary_report.md](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/news_summary_report.md)에 자동 누적 저장.
 
-### 2) [run_agent.bat](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/run_agent.bat) (원클릭 배치 파일)
-* **역할**: 윈도우 셸 상에서 환경 변수를 조율하고 에이전트를 정상 구동하며, 터미널 닫힘을 일시 정지(`pause`) 제어.
-* **구현 내용**:
-  - `cd /d "%~dp0"`: 공백이 포함된 폴더 경로를 절대 경로로 안전하게 인식 및 이동.
-  - `set PYTHONIOENCODING=utf-8`: 파이썬 런타임 표준 입출력을 UTF-8로 고정하여 특수 문자 인코딩 에러 원천 방지.
-
-### 3) [news_summary_report.md](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/news_summary_report.md) (자동 저장 파일)
-* **역할**: 가장 최신의 분석 보고서(시간 정보, 적용 모델 정보 포함)를 누적 기록 및 덮어쓰기 형태로 영구 보존.
+### 📅 [Component 2] 포렉스 팩토리 경제지표 자동 수집 및 KST 변환기
+* **목적**: 금주 발표될 글로벌 거시 경제지표 일정을 한국 시간(KST)으로 변환하고 엑셀 표(`.xlsx`)로 즉각 출력.
+* **설계 특징**:
+  - **Cloudflare WAF 우회**: 차단 방화벽이 없는 전용 미디어 서버(`nfs.faireconomy.media`)를 타겟팅하여 연결.
+  - **12시간 지능형 로컬 캐시 (Cache)**: 포렉스 팩토리의 엄격한 시간당 호출 한계(Rate Limit - HTTP 429) 블록을 완벽 회피하기 위해, 12시간 동안은 다운로드된 `forex_factory_calendar.xml` 캐시 파일을 재사용하여 1초 이내 초고속 실행 보장.
+  - **GMT ➔ KST 정밀 변환 엔진**: XML 피드가 제공하는 GMT(UTC+0) 날짜 및 시각 데이터를 정밀 파싱하고 **정확히 9시간을 가산**하여 한국 표준시(KST)로 자동 변환(날짜 변경선 완벽 처리). `All Day`나 `Tentative` 같은 특수 일정 문자열도 예외 없이 안전 필터링.
+  - **의존성 자동 다운로드 (`uv run`)**: 사용자가 파이썬 패키지를 수동으로 설치하지 않도록, `run_forex_calendar.bat` 내부에서 `uv run --with pandas --with openpyxl` 명령어를 적용해 고수준 엑셀 쓰기 자동화.
 
 ---
 
-## 4. 기술 명세 및 설계적 특징 (Technical Details)
-
-### 1) 추론형 로컬 모델(Reasoning Model) 방어 설계
-* **이슈**: `google/gemma-4-e4b`와 같은 최신 로컬 추론 모델은 내부 추론 단계(`reasoning_content`)에서 대규모의 토큰을 보이지 않게 먼저 소모하여 `max_tokens: 1000` 예산이 조기 소진됨으로써 최종 출력 도중 문장이 끊기는 결함이 존재함.
-* **해결책**: 페이로드 내의 `max_tokens` 값을 **`3000`**으로 상향하여, 로컬 모델이 추론을 마치고도 리포트 전체를 완벽하게 인쇄할 수 있도록 충분한 버퍼를 제공함.
-
-### 2) 인코딩 통합 해결 패턴 (Multi-layer Encoding Safety)
-* **이슈**: 윈도우 기본 CMD(`EUC-KR/CP949`) 환경에서 UTF-8 기반 마크다운 이모지(📊, ✍️) 및 한글 한자(`및` 등) 해석 오류 및 `UnicodeEncodeError` 크래시 발생.
-* **해결책**:
-  - **배치 레벨**: `PYTHONIOENCODING=utf-8` 환경변수를 설정하여 파이썬 표준 런타임 스트림 강제 동기화.
-  - **파이썬 레벨**: `sys.stdout.reconfigure(encoding='utf-8')` 구문을 엔트리 포인트 최상단에 구현하여 배치 파일 없이 독자적으로 스크립트만 실행할 때도 동일한 인코딩 호환성을 보장.
-
-### 3) 2단계 체인-오브-스토트(CoT) 프롬프트 엔지니어링
-* **이슈**: 2줄 요약으로만 즉시 이동할 경우 LLM 압축 과정에서 미세 공정 규격, 국채 변동 bp 등 정량 데이터가 모두 유실되고 피상적인 개념만 남게 됨.
-* **해결책**:
-  - **1단계 (정량 팩트 명시화)**: 반도체 및 국채 금리에서 수집한 기사 헤드라인을 바탕으로 구체적인 팩트와 수치 데이터 Top 3를 정량 추출하도록 유도.
-  - **2단계 (고밀도 압축)**: 명시화된 정량 팩트를 종합하여 금융사 애널리스트 톤앤매너로 핵심 요약 1줄, 향후 리스크/기회 1줄(한영 각각)로 완성하도록 통제.
+## 4. 인코딩 및 가독성 최적화 명세 (UX Design)
+* **다중 레이어 인코딩**: 윈도우 기본 CMD 인코딩(`CP949`)과 Python 표준 입출력 스트림(`UTF-8`) 간의 충돌로 인한 크래시를 막기 위해 `sys.stdout.reconfigure(encoding='utf-8')` 엔진 및 `set PYTHONIOENCODING=utf-8` 환경변수를 이중 도입.
+* **이모지 중요도 시각화**: 중요 지표를 즉각 판별할 수 있도록 영향력(Impact) 정보를 한글화 및 시각 매핑 처리:
+  - `High` ➔ **`높음 (🔴)`**
+  - `Medium` ➔ **`보통 (🟡)`**
+  - `Low` ➔ **`낮음 (🟢)`**
+  - `Holiday` ➔ **`휴일 (⚪)`**
 
 ---
 
-## 5. 실행 및 문제 해결 가이드 (Execution & Troubleshooting)
+## 5. 실행 가이드 (Execution Manual)
 
-### ■ 정상 구동 조건
-1. **LM Studio 구동**: 포트 `1234`로 로컬 서버 실행 (`Started` 상태 유지).
-2. **모델 로드**: 최소 1개 이상의 일반 언어 생성 LLM(예: `google/gemma-4-e4b`)이 메모리에 탑재(Load)되어 있어야 함.
+### 1) 뉴스 요약 에이전트 기동
+1. LM Studio 로컬 서버(포트 `1234`)를 켜고 LLM 모델을 로드합니다.
+2. [run_agent.bat](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/run_agent.bat)을 더블 클릭해 실행합니다.
 
-### ■ 예외 발생 대응 시나리오
-* **LM Studio 연결 불가능 시**:
-  - 스크립트가 로컬 서버 포트 연결을 주기적으로 검사하여 오프라인으로 확인되면, 크래시 없이 **LM Studio 실행 및 포트 바인딩 단계별 가이드라인**을 출력하도록 설계됨.
-* **뉴스 데이터 네트워크 지연 시**:
-  - 구글 RSS 파싱 실패 시, 예외 캐처가 작동하여 사용자에게 네트워크 통신 상태를 다시 점검할 수 있도록 예외 안내를 콘솔에 기록함.
+### 2) 경제지표 수집 및 엑셀 출력 기동
+1. [run_forex_calendar.bat](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/run_forex_calendar.bat)을 더블 클릭해 실행합니다.
+2. 실행이 완료되면 동일 폴더 내에 생성된 **[forex_factory_calendar.xlsx](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/forex_factory_calendar.xlsx)** 파일을 열어 지표 일정을 즉시 확인합니다.
