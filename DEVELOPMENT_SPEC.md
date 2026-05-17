@@ -22,7 +22,7 @@ report-forge 및 datasheet-generator/
 ├── .gitignore                   # 자동 생성되는 임시 캐시 및 산출물 파일 자동 제외
 │
 ├── semiconductor_bond_agent.py  # 반도체 & 채권 실시간 뉴스 분석 에이전트 (로컬 LLM 연동)
-├── run_agent.bat                # 에이전트 실행 및 윈도우 UTF-8 스트림 고정 배치 파일
+├── run_news_summary_kor_eng.bat # 에이전트 실행 및 윈도우 UTF-8 스트림 고정 배치 파일
 │
 ├── forex_factory_calendar.py    # 포렉스 팩토리 경제지표 파서 & KST 자동 변환 엔진
 └── run_forex_calendar.bat       # uv run을 적용한 캘린더 자동 수집 배치 파일 (무설치 엑셀 빌드)
@@ -63,7 +63,7 @@ report-forge 및 datasheet-generator/
 
 ### 1) 뉴스 요약 에이전트 기동
 1. LM Studio 로컬 서버(포트 `1234`)를 켜고 LLM 모델을 로드합니다.
-2. [run_agent.bat](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/run_agent.bat)을 더블 클릭해 실행합니다.
+2. [run_news_summary_kor_eng.bat](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/run_news_summary_kor_eng.bat)을 더블 클릭해 실행합니다.
 
 ### 2) 경제지표 수집 및 엑셀 출력 기동
 1. [run_forex_calendar.bat](file:///c:/Users/jongh/Downloads/report-forge%20%EB%B0%8F%20datasheet-generator/run_forex_calendar.bat)을 더블 클릭해 실행합니다.
